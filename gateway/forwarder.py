@@ -119,6 +119,8 @@ class CloudForwarder(threading.Thread):
 
         while self._running:
             try:
+                if not self.mock_mode and self._mqtt_client is None:
+                    self._setup_mqtt()
                 self._process_queue_cycle()
             except Exception as e:
                 logger.error("Error in Cloud Forwarder cycle: %s", e, exc_info=True)
@@ -136,6 +138,9 @@ class CloudForwarder(threading.Thread):
         if not currently_online:
             # Network outage: buffering locally
             logger.debug("Cloud uplink currently OFFLINE. Data buffered locally in SQLite.")
+            return
+
+        if not self.mock_mode and not self._cloud_connected:
             return
 
         # Fetch FIFO batch of pending telemetry
@@ -167,7 +172,9 @@ class CloudForwarder(threading.Thread):
         """Formats and publishes single record to Cloud/ThingsBoard."""
         # Convert timestamp to epoch ms for ThingsBoard API
         try:
-            ts_str = record["timestamp"].rstrip("Z")
+            ts_str = record["timestamp"]
+            if ts_str.endswith("Z"):
+                ts_str = ts_str[:-1] + "+00:00"
             dt = datetime.fromisoformat(ts_str)
             ts_ms = int(dt.timestamp() * 1000)
         except Exception:

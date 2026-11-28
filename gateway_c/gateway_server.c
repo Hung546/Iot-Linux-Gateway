@@ -23,6 +23,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <netdb.h>
 
 #include "cJSON.h"
 
@@ -165,10 +166,79 @@ static int insert_record(const char *node_id, const char *msg_id, const char *ti
     return 0;
 }
 
+/* Send single TelemetryRecord to ThingsBoard Cloud via HTTP POST */
+static int forward_to_thingsboard(const TelemetryRecord *rec) {
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return 0;
+
+    cJSON_AddStringToObject(root, "node_id", rec->node_id);
+    cJSON_AddStringToObject(root, "message_id", rec->message_id);
+    if (rec->has_temp) cJSON_AddNumberToObject(root, "temperature", rec->temperature_c);
+    if (rec->has_hum)  cJSON_AddNumberToObject(root, "humidity", rec->humidity_pct);
+    if (rec->has_pm25) cJSON_AddNumberToObject(root, "pm25", rec->pm25_ug_m3);
+    if (rec->has_co2)  cJSON_AddNumberToObject(root, "co2", rec->co2_ppm);
+
+    char *json_body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json_body) return 0;
+
+    struct sockaddr_in serv_addr;
+    memset(&serv_addr, 0, sizeof(serv_addr));
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_port = htons(80);
+    if (inet_pton(AF_INET, "44.193.166.37", &serv_addr.sin_addr) <= 0) {
+        free(json_body);
+        return 0;
+    }
+
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0) {
+        free(json_body);
+        return 0;
+    }
+
+    struct timeval tv = { .tv_sec = 5, .tv_usec = 0 };
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+    if (connect(sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+        close(sock);
+        free(json_body);
+        return 0;
+    }
+
+    char req[2048];
+    int req_len = snprintf(req, sizeof(req),
+        "POST /api/v1/imx6_linux_gateway_uit/telemetry HTTP/1.1\r\n"
+        "Host: thingsboard.cloud\r\n"
+        "Content-Type: application/json\r\n"
+        "Content-Length: %zu\r\n"
+        "Connection: close\r\n\r\n%s",
+        strlen(json_body), json_body);
+    free(json_body);
+
+    if (send(sock, req, req_len, 0) < 0) {
+        close(sock);
+        return 0;
+    }
+
+    char resp[512];
+    int n = recv(sock, resp, sizeof(resp) - 1, 0);
+    close(sock);
+
+    if (n > 0) {
+        resp[n] = '\0';
+        if (strstr(resp, "HTTP/1.1 200") != NULL || strstr(resp, "HTTP/1.0 200") != NULL) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Background Store-and-Forward Worker Thread */
 static void *store_and_forward_thread(void *arg) {
     (void)arg;
-    printf("[FORWARDER] Store-and-Forward worker started.\n");
+    printf("[FORWARDER] Store-and-Forward worker started (Live HTTP -> thingsboard.cloud).\n");
 
     while (g_running) {
         sleep(2);
@@ -185,15 +255,19 @@ static void *store_and_forward_thread(void *arg) {
 
         for (int i = 0; i < g_record_count; i++) {
             if (g_records[i].status == STATUS_PENDING) {
-                /* Simulate successful delivery to ThingsBoard MQTT */
-                g_records[i].status = STATUS_SENT;
-                strncpy(g_records[i].sent_at, now_buf, sizeof(g_records[i].sent_at) - 1);
-                drained++;
+                if (forward_to_thingsboard(&g_records[i])) {
+                    g_records[i].status = STATUS_SENT;
+                    strncpy(g_records[i].sent_at, now_buf, sizeof(g_records[i].sent_at) - 1);
+                    drained++;
+                } else {
+                    printf("[FORWARDER] Cloud uplink unreachable. Keeping records in PENDING buffer.\n");
+                    break;
+                }
             }
         }
 
         if (drained > 0) {
-            printf("[FORWARDER] Forwarded %d buffered records to Cloud. Status updated to SENT.\n", drained);
+            printf("[FORWARDER] Forwarded %d buffered records to ThingsBoard Cloud. Status updated to SENT.\n", drained);
             save_storage_to_disk();
         }
         pthread_mutex_unlock(&g_lock);

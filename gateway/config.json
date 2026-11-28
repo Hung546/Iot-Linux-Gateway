@@ -10,23 +10,24 @@
     "port": 8080
   },
   "local_mqtt_rx": {
-    "enabled": false,
-    "broker_host": "127.0.0.1",
+    "enabled": true,
+    "broker_host": "broker.emqx.io",
     "broker_port": 1883,
     "topics": [
+      "uit_n06/devices/+/telemetry",
       "devices/+/telemetry",
       "gateway/telemetry/rx"
     ]
   },
   "cloud_forwarder": {
     "enabled": true,
-    "broker_host": "127.0.0.1",
+    "broker_host": "thingsboard.cloud",
     "broker_port": 1883,
-    "username_or_token": "mys6ulx_access_token",
+    "username_or_token": "imx6_linux_gateway_uit",
     "topic": "v1/devices/me/telemetry",
     "batch_size": 20,
     "poll_interval_sec": 2.0,
-    "mock_mode": true
+    "mock_mode": false
   },
   "storage": {
     "max_records": 50000,
