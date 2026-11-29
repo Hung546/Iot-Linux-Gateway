@@ -1,0 +1,10 @@
+{
+  "emqx_host":        "broker.emqx.io",
+  "emqx_port":        1883,
+  "emqx_topic":       "UIT_N06/IoT/Linux/ESP/Gateway",
+  "tb_host":          "thingsboard.cloud",
+  "tb_port":          1883,
+  "tb_token":         "imx6_linux_gateway_uit",
+  "tb_pub_topic":     "v1/devices/me/telemetry",
+  "snf_interval_sec": 5
+}

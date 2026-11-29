@@ -1,0 +1,28 @@
+[Unit]
+Description=UIT N06 Embedded Linux Gateway (Do An 1 CE201)
+Documentation=https://github.com/your-repo/N06
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/root
+
+# Binary va config file dat cung thu muc /home/root/
+ExecStart=/home/root/UIT_N06_Gateway 8080
+ExecStop=/bin/kill -TERM $MAINPID
+
+# Tu dong khoi dong lai neu bi crash (sau 5 giay)
+Restart=on-failure
+RestartSec=5
+
+# Luu log vao /tmp/gateway.log (tren board khong co journald day du)
+StandardOutput=append:/tmp/gw.log
+StandardError=append:/tmp/gw.log
+
+# Gioi han tai nguyen (phu hop voi board i.MX6 it RAM)
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

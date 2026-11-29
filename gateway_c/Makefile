@@ -1,39 +1,67 @@
-# Makefile for MYIR MYS-6ULX Gateway (Native and ARM Cross-Compilation)
+# Makefile for UIT_N06_Gateway
+# Project: Do An 1 (CE201 - UIT) - Group N06
+# Author : Mai The Hung (24520598)
 
-CC_HOST = gcc
+# Toolchain for cross-compilation (ARM Linux on MYIR i.MX6)
 CC_ARM  = arm-linux-gnueabihf-gcc
+# Toolchain for local testing on Ubuntu x86
+CC_HOST = gcc
 
-CFLAGS = -Wall -Wextra -O2 -pthread
-LDFLAGS = -pthread -lm
+CFLAGS  = -O2 -Wall -Wextra -pthread
+SRCS    = gateway_server.c cJSON.c
+TARGET  = UIT_N06_Gateway
 
-SRCS = gateway_server.c cJSON.c
+# ---- Default: cross-compile for ARM (dynamic link, chay tren board) ----
+arm: $(SRCS)
+	$(CC_ARM) $(CFLAGS) -o $(TARGET) $(SRCS) -lpthread
+	@echo ""
+	@echo "[OK] Built ARM binary: $(TARGET)"
+	@echo "     Deploy: scp $(TARGET) root@<board_ip>:/home/root/"
+	@file $(TARGET)
 
-all: arm native
+# ---- Build for x86 Ubuntu (kiem tra local) ----
+host: $(SRCS)
+	$(CC_HOST) $(CFLAGS) -o $(TARGET)_host $(SRCS) -lpthread
+	@echo "[OK] Built host binary: $(TARGET)_host"
 
-# Cross-compile for MYIR MYS-6ULX-IND (ARM Cortex-A7)
-arm:
-	$(CC_ARM) $(CFLAGS) $(SRCS) -o gateway_arm $(LDFLAGS)
-	arm-linux-gnueabihf-strip gateway_arm
-	gzip -c -9 gateway_arm > gateway_arm.gz
-	base64 gateway_arm.gz > gateway_arm.b64
-	@echo "=========================================================="
-	@echo "SUCCESS: Cross-compiled ARM binary created!"
-	@echo "  Binary file     : gateway_arm ($$(ls -lh gateway_arm | awk '{print $$5}'))"
-	@echo "  Compressed gz   : gateway_arm.gz ($$(ls -lh gateway_arm.gz | awk '{print $$5}'))"
-	@echo "  Base64 for UART : gateway_arm.b64 ($$(ls -lh gateway_arm.b64 | awk '{print $$5}'))"
-	@echo "=========================================================="
+# ---- Static ARM binary (neu can, nhung co the gap van de DNS) ----
+arm-static: $(SRCS)
+	$(CC_ARM) $(CFLAGS) -static -o $(TARGET)_static $(SRCS) -lpthread
+	@echo "[OK] Built static ARM binary: $(TARGET)_static"
+	@file $(TARGET)_static
 
-# Build static ARM binary (runs on ANY Linux kernel without libc dependency)
-arm-static:
-	$(CC_ARM) $(CFLAGS) -static $(SRCS) -o gateway_arm_static $(LDFLAGS)
-	arm-linux-gnueabihf-strip gateway_arm_static
-	gzip -c -9 gateway_arm_static > gateway_arm_static.gz
-	base64 gateway_arm_static.gz > gateway_arm_static.b64
-	@echo "SUCCESS: Static ARM binary created!"
+# ---- Nen binary ----
+pack: $(TARGET)
+	gzip -c $(TARGET) > $(TARGET).gz
+	base64 $(TARGET).gz > $(TARGET).b64
+	@echo "[OK] Packed: $(TARGET).gz  $(TARGET).b64"
 
-# Compile for local testing on Ubuntu host
-native:
-	$(CC_HOST) $(CFLAGS) $(SRCS) -o gateway_host $(LDFLAGS)
+# ---- Deploy len board (thay <BOARD_IP> truoc khi dung) ----
+BOARD_IP ?= 10.42.0.209
+deploy: $(TARGET)
+	scp $(TARGET) root@$(BOARD_IP):/home/root/$(TARGET)
+	ssh root@$(BOARD_IP) "chmod +x /home/root/$(TARGET) && echo 'Deploy OK'"
+	@echo "[OK] Deployed to board $(BOARD_IP)"
+
+# ---- Khoi dong tren board ----
+run-board:
+	ssh root@$(BOARD_IP) "pkill $(TARGET) 2>/dev/null; nohup /home/root/$(TARGET) > /tmp/gw.log 2>&1 &"
+	@echo "[OK] Started $(TARGET) on board $(BOARD_IP)"
+	@echo "     Log: ssh root@$(BOARD_IP) 'tail -f /tmp/gw.log'"
+
+# ---- Xem log tren board ----
+log:
+	ssh root@$(BOARD_IP) "tail -50 /tmp/gw.log"
+
+# ---- Kiem tra health tren board ----
+health:
+	curl -s http://$(BOARD_IP):8080/api/v1/health | python3 -m json.tool
+
+# ---- Tat board process ----
+stop:
+	ssh root@$(BOARD_IP) "pkill $(TARGET) && echo 'Stopped'"
 
 clean:
-	rm -f gateway_arm gateway_arm.gz gateway_arm.b64 gateway_host gateway_arm_static gateway_arm_static.gz gateway_arm_static.b64 gateway_records.dat
+	rm -f $(TARGET) $(TARGET)_host $(TARGET)_static $(TARGET).gz $(TARGET).b64
+
+.PHONY: arm host arm-static pack deploy run-board log health stop clean
