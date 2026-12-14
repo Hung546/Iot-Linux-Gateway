@@ -304,6 +304,70 @@ def set_page_number_format(section, fmt: str = "decimal", start: Optional[int] =
         pgNumType.set(qn("w:start"), str(start))
 
 
+def add_external_hyperlink(
+    para,
+    url: str,
+    display_text: str,
+    size_pt: float,
+    bold: bool = False,
+):
+    part = para.part
+    r_id = part.relate_to(
+        url, docx.opc.constants.RELATIONSHIP_TYPE.HYPERLINK, is_external=True
+    )
+    hl = OxmlElement("w:hyperlink")
+    hl.set(qn("r:id"), r_id)
+    r = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    for attr in ("ascii", "hAnsi", "cs", "eastAsia"):
+        rFonts.set(qn(f"w:{attr}"), "Arial")
+    rPr.append(rFonts)
+    if bold:
+        rPr.append(OxmlElement("w:b"))
+        rPr.append(OxmlElement("w:bCs"))
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "000000")
+    rPr.append(color)
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), str(int(round(size_pt * 2))))
+    rPr.append(sz)
+    szCs = OxmlElement("w:szCs")
+    szCs.set(qn("w:val"), str(int(round(size_pt * 2))))
+    rPr.append(szCs)
+    u = OxmlElement("w:u")
+    u.set(qn("w:val"), "single")
+    rPr.append(u)
+    r.append(rPr)
+    t = OxmlElement("w:t")
+    t.set(qn("xml:space"), "preserve")
+    t.text = display_text
+    r.append(t)
+    hl.append(r)
+    para._p.append(hl)
+
+
+def add_text_with_urls(
+    para,
+    text: str,
+    size_pt: float,
+    bold: bool = False,
+    italic: bool = False,
+):
+    url_pat = re.compile(r"(https?://[^\s)\]>]+)")
+    pos = 0
+    for m in url_pat.finditer(text):
+        if m.start() > pos:
+            r = para.add_run(text[pos : m.start()])
+            force_run_arial(r, size_pt, bold=bold, italic=italic)
+        url = m.group(1)
+        add_external_hyperlink(para, url, url, size_pt=size_pt, bold=bold)
+        pos = m.end()
+    if pos < len(text):
+        r = para.add_run(text[pos:])
+        force_run_arial(r, size_pt, bold=bold, italic=italic)
+
+
 def add_inline_formatted(
     para,
     text: str,
@@ -311,7 +375,7 @@ def add_inline_formatted(
     base_bold: bool = False,
     base_italic: bool = False,
 ):
-    """Parse markdown links, **bold**, *italic*, and `code` strictly in Arial #000000."""
+    """Parse markdown links, URLs, **bold**, *italic*, and `code` strictly in Arial #000000."""
     # Strip markdown links [label](file:///...) -> label
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     # Tokenize **...**, `...`, *...*
@@ -319,34 +383,46 @@ def add_inline_formatted(
     pos = 0
     for m in pattern.finditer(text):
         if m.start() > pos:
-            r = para.add_run(text[pos : m.start()])
-            force_run_arial(r, base_size, bold=base_bold, italic=base_italic)
+            add_text_with_urls(
+                para, text[pos : m.start()], base_size, bold=base_bold, italic=base_italic
+            )
         tok = m.group(0)
         if tok.startswith("**") and tok.endswith("**"):
             inner = tok[2:-2]
-            # Handle nested `code` or *italic* inside **bold**
             sub_pat = re.compile(r"(`[^`]+`)")
             spos = 0
             for sm in sub_pat.finditer(inner):
                 if sm.start() > spos:
-                    r = para.add_run(inner[spos : sm.start()])
-                    force_run_arial(r, base_size, bold=True, italic=base_italic)
-                r = para.add_run(sm.group(0)[1:-1])
-                force_run_arial(r, base_size - 0.5, bold=True, italic=base_italic)
+                    add_text_with_urls(
+                        para, inner[spos : sm.start()], base_size, bold=True, italic=base_italic
+                    )
+                add_text_with_urls(
+                    para, sm.group(0)[1:-1], base_size - 0.5, bold=True, italic=base_italic
+                )
                 spos = sm.end()
             if spos < len(inner):
-                r = para.add_run(inner[spos:])
-                force_run_arial(r, base_size, bold=True, italic=base_italic)
+                add_text_with_urls(
+                    para, inner[spos:], base_size, bold=True, italic=base_italic
+                )
         elif tok.startswith("`") and tok.endswith("`"):
-            r = para.add_run(tok[1:-1])
-            force_run_arial(r, base_size - 0.5, bold=base_bold or True, italic=base_italic)
+            inner_code = tok[1:-1]
+            is_url = inner_code.startswith("http://") or inner_code.startswith("https://")
+            add_text_with_urls(
+                para,
+                inner_code,
+                base_size if is_url else base_size - 0.5,
+                bold=base_bold or (not is_url),
+                italic=base_italic,
+            )
         elif tok.startswith("*") and tok.endswith("*"):
-            r = para.add_run(tok[1:-1])
-            force_run_arial(r, base_size, bold=base_bold, italic=True)
+            add_text_with_urls(
+                para, tok[1:-1], base_size, bold=base_bold, italic=True
+            )
         pos = m.end()
     if pos < len(text):
-        r = para.add_run(text[pos:])
-        force_run_arial(r, base_size, bold=base_bold, italic=base_italic)
+        add_text_with_urls(
+            para, text[pos:], base_size, bold=base_bold, italic=base_italic
+        )
 
 
 def configure_header_footer(section, is_roman: bool = False, total_body_pages: int = 1):
@@ -1039,8 +1115,7 @@ def build_body_section(
         rp.paragraph_format.space_before = Pt(1)
         rp.paragraph_format.space_after = Pt(4)
         rp.paragraph_format.line_spacing = 1.25
-        r_ref = rp.add_run(ref)
-        force_run_arial(r_ref, 10.5)
+        add_text_with_urls(rp, ref, size_pt=10.5)
 
     return toc_titles, table_titles_out, figure_titles_out
 
