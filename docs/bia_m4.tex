@@ -1,0 +1,101 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{vietnam} % Hỗ trợ tiếng Việt có dấu
+\usepackage[scaled=0.95]{helvet} % Phông sans-serif tương đương Arial (chạy trực tiếp với pdfLaTeX trên Overleaf)
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{setspace}
+
+\pagestyle{empty}
+
+\begin{document}
+
+% ==================== TRANG BÌA ====================
+\begin{titlepage}
+  \thispagestyle{empty}
+
+  % Khung viền y nguyên bản gốc ban đầu
+  \begin{tikzpicture}[remember picture,overlay,inner sep=0,outer sep=0]
+    % khung lớn, dịch sang trái 0.5cm
+    \draw[blue!70!black,line width=4pt]
+    ([xshift=-2.0cm,yshift=-2cm]current page.north east) coordinate (A)
+    --([xshift=1.9cm,yshift=-2cm]current page.north west) coordinate(B)
+    --([xshift=1.9cm,yshift=2cm]current page.south west) coordinate (C)
+    --([xshift=-2.0cm,yshift=2cm]current page.south east) coordinate(D)--cycle;
+
+    % góc 1
+    \draw ([yshift=0.5cm,xshift=-0.5cm]A)-- ([yshift=0.5cm,xshift=0.5cm]B)--
+    ([yshift=-0.5cm,xshift=0.5cm]B) --([yshift=-0.5cm,xshift=-0.5cm]B)--
+    ([yshift=0.5cm,xshift=-0.5cm]C)--([yshift=0.5cm,xshift=0.5cm]C)--
+    ([yshift=-0.5cm,xshift=0.5cm]C)-- ([yshift=-0.5cm,xshift=-0.5cm]D)--
+    ([yshift=0.5cm,xshift=-0.5cm]D)--([yshift=0.5cm,xshift=0.5cm]D)--
+    ([yshift=-0.5cm,xshift=0.5cm]A)--([yshift=-0.5cm,xshift=-0.5cm]A)--
+    ([yshift=0.5cm,xshift=-0.5cm]A);
+
+    % góc 2
+    \draw ([yshift=-0.3cm,xshift=0.3cm]A)-- ([yshift=-0.3cm,xshift=-0.3cm]B)--
+    ([yshift=0.3cm,xshift=-0.3cm]B) --([yshift=0.3cm,xshift=0.3cm]B)--
+    ([yshift=-0.3cm,xshift=0.3cm]C)--([yshift=-0.3cm,xshift=-0.3cm]C)--
+    ([yshift=0.3cm,xshift=-0.3cm]C)-- ([yshift=0.3cm,xshift=0.3cm]D)--
+    ([yshift=-0.3cm,xshift=0.3cm]D)--([yshift=-0.3cm,xshift=-0.3cm]D)--
+    ([yshift=0.3cm,xshift=-0.3cm]A)--([yshift=0.3cm,xshift=0.3cm]A)--
+    ([yshift=-0.3cm,xshift=0.3cm]A);
+  \end{tikzpicture}
+
+  % Tên trường
+  \begin{center}
+    \vspace*{-0.3cm}
+    {\Large \textbf{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}}\\[0.15cm]
+    {\Large \textbf{TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN}}
+  \end{center}
+
+  \vspace{0.4cm}
+
+  % Logo UIT
+  \begin{center}
+    \includegraphics[scale=0.18]{assets/Logo_UIT.png}
+  \end{center}
+
+  \vspace{0.5cm}
+
+  % Tiêu đề báo cáo và tên đề tài
+  \begin{center}
+    {\LARGE \textbf{BÁO CÁO TIẾN ĐỘ MỐC M4}}\\[0.35cm]
+    {\Large \textbf{MÔN HỌC: ĐỒ ÁN 1 (CE201)}}\\[0.6cm]
+    \begin{spacing}{1.3}
+      {\large \textbf{ĐỀ TÀI: XÂY DỰNG MẠNG NODE THU THẬP DỮ LIỆU MÔI TRƯỜNG\\
+      TRÊN NỀN TẢNG NHÚNG LINUX i.MX6 (MYIR)\\
+      TRUYỀN VỀ NỀN TẢNG IoT}}
+    \end{spacing}
+  \end{center}
+
+  \vspace{1.0cm}
+
+  % Thông tin nhóm thực hiện
+  \begin{center}
+    {\large
+      \begin{tabular}{rl}
+        \textbf{Giảng viên hướng dẫn:} & ThS. Nguyễn Duy Xuân Bách \\[0.25cm]
+        \textbf{Môn học:}              & CE201 -- Đồ án 1 \\[0.25cm]
+        \textbf{Nhóm thực hiện:}       & Nhóm N06 \\[0.25cm]
+        \textbf{Sinh viên thực hiện:}  &
+        \begin{tabular}[t]{@{}l@{\quad}l}
+          Mai Thế Hùng    & MSSV: 24520598 \\
+          Phan Xuân Hoàng & MSSV: 24520566
+        \end{tabular}
+      \end{tabular}
+    }
+  \end{center}
+
+  \vfill
+
+  \begin{center}
+    {\large \textbf{TP. Hồ Chí Minh, tháng 12 năm 2026}}
+    \vspace{0.3cm}
+  \end{center}
+\end{titlepage}
+
+\end{document}

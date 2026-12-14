@@ -34,3 +34,6 @@ BaoCao/
 PROJECT_HANDOFF_N06.md
 docs/BAO_CAO_*.md
 docs/images/
+
+# External cloned ESP32 repo
+esp32_node/

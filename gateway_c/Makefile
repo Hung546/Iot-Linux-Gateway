@@ -2,66 +2,59 @@
 # Project: Do An 1 (CE201 - UIT) - Group N06
 # Author : Mai The Hung (24520598)
 
-# Toolchain for cross-compilation (ARM Linux on MYIR i.MX6)
 CC_ARM  = arm-linux-gnueabihf-gcc
-# Toolchain for local testing on Ubuntu x86
 CC_HOST = gcc
 
 CFLAGS  = -O2 -Wall -Wextra -pthread
 SRCS    = gateway_server.c cJSON.c
 TARGET  = UIT_N06_Gateway
 
-# ---- Default: cross-compile for ARM (dynamic link, chay tren board) ----
+BOARD_IP ?= mys6ul14x14.local
+SCP_CMD  = scp -O
+
+# ---- Default: static cross-compiled ARM binary (required for MYIR glibc) ----
 arm: $(SRCS)
-	$(CC_ARM) $(CFLAGS) -o $(TARGET) $(SRCS) -lpthread
+	$(CC_ARM) $(CFLAGS) -static -o $(TARGET) $(SRCS) -lpthread
 	@echo ""
-	@echo "[OK] Built ARM binary: $(TARGET)"
-	@echo "     Deploy: scp $(TARGET) root@<board_ip>:/home/root/"
+	@echo "[OK] Built static ARM binary: $(TARGET)"
 	@file $(TARGET)
 
-# ---- Build for x86 Ubuntu (kiem tra local) ----
+# ---- Dynamic ARM binary (only if board glibc matches host) ----
+arm-dynamic: $(SRCS)
+	$(CC_ARM) $(CFLAGS) -o $(TARGET)_dyn $(SRCS) -lpthread
+	@echo "[OK] Built dynamic ARM binary: $(TARGET)_dyn"
+	@file $(TARGET)_dyn
+
+# ---- Build for x86 Ubuntu (local testing) ----
 host: $(SRCS)
 	$(CC_HOST) $(CFLAGS) -o $(TARGET)_host $(SRCS) -lpthread
 	@echo "[OK] Built host binary: $(TARGET)_host"
 
-# ---- Static ARM binary (neu can, nhung co the gap van de DNS) ----
-arm-static: $(SRCS)
-	$(CC_ARM) $(CFLAGS) -static -o $(TARGET)_static $(SRCS) -lpthread
-	@echo "[OK] Built static ARM binary: $(TARGET)_static"
-	@file $(TARGET)_static
-
-# ---- Nen binary ----
-pack: $(TARGET)
-	gzip -c $(TARGET) > $(TARGET).gz
-	base64 $(TARGET).gz > $(TARGET).b64
-	@echo "[OK] Packed: $(TARGET).gz  $(TARGET).b64"
-
-# ---- Deploy len board (thay <BOARD_IP> truoc khi dung) ----
-BOARD_IP ?= 10.42.0.209
+# ---- Deploy binary, config, and init script to board ----
 deploy: $(TARGET)
-	scp $(TARGET) root@$(BOARD_IP):/home/root/$(TARGET)
-	ssh root@$(BOARD_IP) "chmod +x /home/root/$(TARGET) && echo 'Deploy OK'"
+	-ssh root@$(BOARD_IP) "/etc/init.d/uit_n06_gateway stop 2>/dev/null || true"
+	$(SCP_CMD) $(TARGET) gateway_config.json gateway_service.sh root@$(BOARD_IP):/home/root/
+	ssh root@$(BOARD_IP) "chmod +x /home/root/$(TARGET) /home/root/gateway_service.sh && echo 'Deploy OK'"
 	@echo "[OK] Deployed to board $(BOARD_IP)"
 
-# ---- Khoi dong tren board ----
+# ---- Start gateway on board via watchdog script ----
 run-board:
-	ssh root@$(BOARD_IP) "pkill $(TARGET) 2>/dev/null; nohup /home/root/$(TARGET) > /tmp/gw.log 2>&1 &"
+	ssh root@$(BOARD_IP) "/home/root/gateway_service.sh restart"
 	@echo "[OK] Started $(TARGET) on board $(BOARD_IP)"
-	@echo "     Log: ssh root@$(BOARD_IP) 'tail -f /tmp/gw.log'"
 
-# ---- Xem log tren board ----
+# ---- View board log ----
 log:
 	ssh root@$(BOARD_IP) "tail -50 /tmp/gw.log"
 
-# ---- Kiem tra health tren board ----
+# ---- Check board health ----
 health:
-	curl -s http://$(BOARD_IP):8080/api/v1/health | python3 -m json.tool
+	curl -s http://$(BOARD_IP):8080/api/v1/health
 
-# ---- Tat board process ----
+# ---- Stop board service ----
 stop:
-	ssh root@$(BOARD_IP) "pkill $(TARGET) && echo 'Stopped'"
+	ssh root@$(BOARD_IP) "/home/root/gateway_service.sh stop"
 
 clean:
-	rm -f $(TARGET) $(TARGET)_host $(TARGET)_static $(TARGET).gz $(TARGET).b64
+	rm -f $(TARGET) $(TARGET)_host $(TARGET)_dyn
 
-.PHONY: arm host arm-static pack deploy run-board log health stop clean
+.PHONY: arm arm-dynamic host deploy run-board log health stop clean

@@ -115,13 +115,12 @@ Khi đã sẵn sàng thao tác trực tiếp trên phần cứng thật:
 
 ---
 
-## 6. Trạng Thái Hoàn Thành Đến Mốc M2
+## 6. Trạng Thái Tiến Độ Dự Án (Cập nhật 08/12/2026)
 
-- [x] Thống nhất định dạng bản tin JSON M0/M1 và xử lý lỗi cảm biến `null`.
-- [x] Hiện thực dịch vụ Linux đa luồng tiếp nhận bản tin qua REST API và MQTT.
-- [x] Xây dựng cơ sở dữ liệu SQLite nhúng với chế độ WAL chống hỏng flash thẻ nhớ.
-- [x] Hiện thực cơ chế chống lặp bản tin (Idempotency / Deduplication) qua `message_id`.
-- [x] Hiện thực cơ chế Store-and-Forward (Lưu đệm khi rớt mạng, gửi bù khi có mạng).
-- [x] Xây dựng bộ mô phỏng 2 Node ESP32 phát sinh dữ liệu cảm biến thực tế.
-- [x] Hoàn thiện bộ kiểm thử tự động 12 test cases.
-- [x] Hoàn thiện kịch bản demo và tài liệu báo cáo tiến độ Mốc M2.
+- [x] **M0/M1:** Thống nhất định dạng bản tin JSON (`schema_version = 1`), xử lý lỗi cảm biến `null`, hoàn thành báo cáo khảo sát.
+- [x] **M2:** Hoàn thiện prototype Gateway Python (`gateway/`), SQLite WAL, kiểm thử tự động 12 test cases và demo mô phỏng Store-and-Forward.
+- [x] **M3:** Viết lại Gateway bằng C thuần (`gateway_c/gateway_server.c`), biên dịch tĩnh (`-static`) cho ARM i.MX6, deploy lên board **MYIR MYS-6ULX-IND** và chạy thông luồng End-to-End (`ESP32 -> EMQX -> MYIR i.MX6 -> ThingsBoard`).
+- [ ] **M4 (Đang thực hiện — hạn 14/12/2026):** Đã sửa các lỗi M3 trong `gateway_c/` (`poll()` keepalive, UDP DNS, batch QoS 1 `ts` payload, metrics độ trễ & per-node, watchdog `gateway_service.sh`, script đo `scripts/m4_monitor.py`); tiếp theo nạp lên board chạy thực nghiệm 24h và bài test ngắt mạng 30 phút.
+- [ ] **M5 (Hạn 28/12/2026):** Dọn mã nguồn, hoàn thiện tài liệu hướng dẫn, báo cáo PDF tổng kết và video demo hoàn chỉnh.
+
+> Xem chi tiết trạng thái hiện tại tại [PROJECT_HANDOFF_N06.md](PROJECT_HANDOFF_N06.md) và kế hoạch đo đạc M4 tại [docs/BAO_CAO_TIEN_DO_M4.md](docs/BAO_CAO_TIEN_DO_M4.md).
