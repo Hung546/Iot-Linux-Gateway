@@ -229,6 +229,70 @@ def set_cover_page_border(section):
     sectPr.append(pgBorders)
 
 
+def add_bookmark(para, bm_id: int, bm_name: str):
+    start = OxmlElement("w:bookmarkStart")
+    start.set(qn("w:id"), str(bm_id))
+    start.set(qn("w:name"), bm_name)
+    end = OxmlElement("w:bookmarkEnd")
+    end.set(qn("w:id"), str(bm_id))
+    p = para._p
+    pPr = p.find(qn("w:pPr"))
+    if pPr is not None:
+        pPr.addnext(start)
+    else:
+        p.insert(0, start)
+    p.append(end)
+
+
+def add_internal_hyperlink_line(
+    para,
+    label: str,
+    pg: str,
+    anchor: str,
+    size_pt: float,
+    bold: bool = False,
+):
+    hl = OxmlElement("w:hyperlink")
+    hl.set(qn("w:anchor"), anchor)
+    hl.set(qn("w:history"), "1")
+
+    def _make_run(txt: Optional[str] = None, add_tab: bool = False):
+        r = OxmlElement("w:r")
+        rPr = OxmlElement("w:rPr")
+        rFonts = OxmlElement("w:rFonts")
+        for attr in ("ascii", "hAnsi", "cs", "eastAsia"):
+            rFonts.set(qn(f"w:{attr}"), "Arial")
+        rPr.append(rFonts)
+        if bold:
+            rPr.append(OxmlElement("w:b"))
+            rPr.append(OxmlElement("w:bCs"))
+        color = OxmlElement("w:color")
+        color.set(qn("w:val"), "000000")
+        rPr.append(color)
+        sz = OxmlElement("w:sz")
+        sz.set(qn("w:val"), str(int(round(size_pt * 2))))
+        rPr.append(sz)
+        szCs = OxmlElement("w:szCs")
+        szCs.set(qn("w:val"), str(int(round(size_pt * 2))))
+        rPr.append(szCs)
+        u = OxmlElement("w:u")
+        u.set(qn("w:val"), "none")
+        rPr.append(u)
+        r.append(rPr)
+        if add_tab:
+            r.append(OxmlElement("w:tab"))
+        if txt is not None:
+            t = OxmlElement("w:t")
+            t.set(qn("xml:space"), "preserve")
+            t.text = txt
+            r.append(t)
+        return r
+
+    hl.append(_make_run(txt=label))
+    hl.append(_make_run(txt=pg, add_tab=True))
+    para._p.append(hl)
+
+
 def set_page_number_format(section, fmt: str = "decimal", start: Optional[int] = None):
     sectPr = section._sectPr
     pgNumType = sectPr.find(qn("w:pgNumType"))
@@ -606,9 +670,9 @@ def add_front_matter(
         base_size=11.5,
     )
 
-    # MỤC LỤC
+    # MỤC LỤC (clickable bookmarks -> headings)
     _fm_title("MỤC LỤC", before=8)
-    for label, level, pg in toc_entries:
+    for idx, (label, level, pg) in enumerate(toc_entries):
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(2 if level == 1 else 1)
         p.paragraph_format.space_after = Pt(2)
@@ -616,32 +680,50 @@ def add_front_matter(
         if level == 2:
             p.paragraph_format.left_indent = Cm(0.7)
         p.paragraph_format.tab_stops.add_tab_stop(Cm(15.8), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
-        r = p.add_run(f"{label}\t{pg}")
-        force_run_arial(r, 11.0 if level == 1 else 10.5, bold=(level == 1))
+        add_internal_hyperlink_line(
+            p,
+            label,
+            pg,
+            anchor=f"sec_{idx:02d}",
+            size_pt=11.0 if level == 1 else 10.5,
+            bold=(level == 1),
+        )
 
     doc.add_page_break()
 
-    # DANH MỤC BẢNG BIỂU
+    # DANH MỤC BẢNG BIỂU (clickable bookmarks -> tables)
     _fm_title("DANH MỤC BẢNG BIỂU", before=0)
-    for label, pg in table_entries:
+    for idx, (label, pg) in enumerate(table_entries, start=1):
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(1)
         p.paragraph_format.space_after = Pt(3)
         p.paragraph_format.line_spacing = 1.2
         p.paragraph_format.tab_stops.add_tab_stop(Cm(15.8), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
-        r = p.add_run(f"{label}\t{pg}")
-        force_run_arial(r, 10.5)
+        add_internal_hyperlink_line(
+            p,
+            label,
+            pg,
+            anchor=f"tbl_{idx:02d}",
+            size_pt=10.5,
+            bold=False,
+        )
 
-    # DANH MỤC HÌNH ẢNH
+    # DANH MỤC HÌNH ẢNH (clickable bookmarks -> figures)
     _fm_title("DANH MỤC HÌNH ẢNH", before=12)
-    for label, pg in figure_entries:
+    for idx, (label, pg) in enumerate(figure_entries, start=1):
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(1)
         p.paragraph_format.space_after = Pt(2)
         p.paragraph_format.line_spacing = 1.18
         p.paragraph_format.tab_stops.add_tab_stop(Cm(15.8), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
-        r = p.add_run(f"{label}\t{pg}")
-        force_run_arial(r, 9.8)
+        add_internal_hyperlink_line(
+            p,
+            label,
+            pg,
+            anchor=f"fig_{idx:02d}",
+            size_pt=9.8,
+            bold=False,
+        )
 
     # DANH MỤC THUẬT NGỮ VÀ TỪ VIẾT TẮT
     _fm_title("DANH MỤC TỪ VIẾT TẮT", before=14)
@@ -723,6 +805,7 @@ def build_body_section(
 
     tbl_counter = 0
     fig_counter = 0
+    bm_id = 10
 
     for blk in blocks:
         if blk.kind == "h2" and blk.text.startswith("THÀNH VIÊN"):
@@ -734,6 +817,8 @@ def build_body_section(
             r = p.add_run("THÔNG TIN THỰC HIỆN VÀ PHÂN CÔNG MỐC M4")
             force_run_arial(r, 13.5, bold=True)
             set_para_bottom_border(p, sz="6", space="4")
+            add_bookmark(p, bm_id, f"sec_{len(toc_titles):02d}")
+            bm_id += 1
             toc_titles.append(("Thông tin thực hiện và phân công Mốc M4", 1))
             continue
 
@@ -746,6 +831,8 @@ def build_body_section(
             r = p.add_run(clean_t)
             force_run_arial(r, 13.5, bold=True)
             set_para_bottom_border(p, sz="6", space="4")
+            add_bookmark(p, bm_id, f"sec_{len(toc_titles):02d}")
+            bm_id += 1
             toc_titles.append((clean_t, 1))
             continue
 
@@ -757,6 +844,8 @@ def build_body_section(
             p.paragraph_format.keep_with_next = True
             r = p.add_run(clean_t)
             force_run_arial(r, 12.0, bold=True)
+            add_bookmark(p, bm_id, f"sec_{len(toc_titles):02d}")
+            bm_id += 1
             toc_titles.append((clean_t, 2))
             continue
 
@@ -830,6 +919,8 @@ def build_body_section(
             force_run_arial(r_b, 10.5, bold=True)
             r_t = cap_p.add_run(t_title)
             force_run_arial(r_t, 10.5, italic=True)
+            add_bookmark(cap_p, bm_id, f"tbl_{tbl_counter:02d}")
+            bm_id += 1
 
             nrows = len(blk.rows)
             ncols = len(blk.rows[0])
@@ -908,6 +999,8 @@ def build_body_section(
             img_p.paragraph_format.keep_with_next = True
             run = img_p.add_run()
             run.add_picture(str(blk.img_path), width=Cm(width_cm))
+            add_bookmark(img_p, bm_id, f"fig_{fig_counter:02d}")
+            bm_id += 1
 
             cap_p = doc.add_paragraph()
             cap_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -927,6 +1020,8 @@ def build_body_section(
     r_eh = end_h.add_run("TÀI LIỆU THAM KHẢO VÀ HIỆN VẬT KIỂM CHỨNG")
     force_run_arial(r_eh, 13.5, bold=True)
     set_para_bottom_border(end_h, sz="6", space="4")
+    add_bookmark(end_h, bm_id, f"sec_{len(toc_titles):02d}")
+    bm_id += 1
     toc_titles.append(("Tài liệu tham khảo và hiện vật kiểm chứng", 1))
 
     refs = [
